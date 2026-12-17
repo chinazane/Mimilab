@@ -38,5 +38,5 @@ require('kuromoji').builder({dicPath:'node_modules/kuromoji/dict'}).build((err,t
  catch{res.json([])}
  })
  const port=Number(process.env.PORT||3142)
- app.listen(port,process.env.PORT?'0.0.0.0':'127.0.0.1',()=>console.log('Kiku listening on',port))
+ app.listen(port,process.env.PORT?'0.0.0.0':'127.0.0.1',()=>console.log('MimiLab listening on',port))
 })
