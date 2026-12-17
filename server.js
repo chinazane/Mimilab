@@ -49,6 +49,7 @@ if(process.env.LOCAL_PORT)app.use((req,res,next)=>{
  next()
 })
 app.use(require('express').static('public'),require('express').json({limit:'1mb'}))
+app.get('/',(_,res)=>res.redirect('/index.html'))
 app.get('/icons.js',(_,res)=>res.sendFile(__dirname+'/node_modules/lucide/dist/umd/lucide.min.js'))
 const tokenizerReady=new Promise((resolve,reject)=>{
  require('kuromoji').builder({dicPath:require('path').join(__dirname,'node_modules/kuromoji/dict')}).build((err,tokenizer)=>{
