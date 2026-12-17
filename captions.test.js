@@ -36,3 +36,21 @@ test('a 90-second first download fits inside the overall deadline',async t=>{
  })
  assert.equal((await load('test',deadline))[0].text,'long lesson')
 })
+test('reports a YouTube login requirement instead of missing subtitles',async t=>{
+ t.mock.method(global,'fetch',async url=>url.includes('/watch?')
+  ?new Response('var ytInitialPlayerResponse = {"playabilityStatus":{"status":"LOGIN_REQUIRED"}};')
+  :Response.json({}))
+ await assert.rejects(load('ewHktqEnxTQ',new AbortController().signal),{status:403})
+})
+test('empty timed text uses the watch page caption track',async t=>{
+ const player={playabilityStatus:{status:'OK'},captions:{playerCaptionsTracklistRenderer:{captionTracks:[{baseUrl:'https://www.youtube.com/api/timedtext',languageCode:'ja'}]}}}
+ let count=0
+ t.mock.method(global,'fetch',async url=>{
+ if(url.includes('/watch?'))return new Response('var ytInitialPlayerResponse = '+JSON.stringify(player)+';')
+ if(url.includes('/timedtext'))return new Response(count++?'<text start="1" dur="2">日本語</text>':'')
+ return Response.json(player)
+ })
+ const result=await load('ewHktqEnxTQ',new AbortController().signal)
+ assert.equal(result[0].text,'日本語')
+ assert.equal(count,2)
+})

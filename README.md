@@ -32,7 +32,7 @@ Open **Library** to resume a video with its saved language choices. To change th
 - MimiLab reads existing captions. It does not transcribe audio. If YouTube blocks caption access or the track is missing, import the video again with an SRT or VTT file. The video must allow embedded playback.
 - The server processes Japanese subtitle text with Kuromoji and WanaKana. With translation enabled, MimiLab sends caption text, including uploaded subtitles, to Google Translate. Machine-generated readings and translations can contain mistakes.
 - The browser stores your library, playback positions, and imported subtitle lines for the current site. They do not sync between devices or between localhost and a hosted site. Clearing site data removes them.
-- Shadow recordings stay in the browser. The server caches downloaded YouTube captions in `.captions/` so later requests for the same video can reuse them.
+- Shadow recordings stay in the browser. The browser keeps successful YouTube transcripts by video and caption language until site storage is cleared or evicted. The server caches downloaded YouTube captions in `.captions/` so later requests for the same video can reuse them.
 
 ## Deploy on Render
 

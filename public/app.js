@@ -256,6 +256,12 @@ async function waitForCaptions(item,report){
  const timer=setInterval(update,1000)
  const body=JSON.stringify({id:item.id,lines:item.lines,lang:item.source})
  try{
+ const key='/saved-captions/'+item.id+'/'+item.source
+ const cache=!item.lines&&window.caches?await caches.open('mimilab-captions-v1').catch(()=>null):null
+ if(cache){
+ const saved=await cache.match(key).catch(()=>null)
+ if(saved)return saved.json()
+ }
  while(!controller.signal.aborted&&Date.now()<deadline){
  attempt++
  retryAt=0
@@ -264,7 +270,10 @@ async function waitForCaptions(item,report){
  const response=await fetch(lessonURL,{method:'POST',headers:{'Content-Type':'application/json'},body,signal:controller.signal})
  const data=await response.json()
  if(controller.signal.aborted||Date.now()>=deadline)break
- if(Array.isArray(data)&&data.some(line=>line.text?.trim()))return data
+ if(Array.isArray(data)&&data.some(line=>line.text?.trim())){
+ if(cache)cache.put(key,new Response(JSON.stringify(data))).catch(()=>{})
+ return data
+ }
  if(response.status>=400&&response.status<500&&response.status!==408)return data
  reason=data?.error||'No caption text received.'
  }catch(error){
@@ -345,7 +354,10 @@ async function importVideo(later){
  status.textContent='Loading captions…'
  showCaptions(waitForCaptions(item,report))
  }
- status.append(retry)
+ const attach=document.createElement('button')
+ attach.textContent='Attach SRT or VTT'
+ attach.onclick=()=>{$('add').click();$('file').click()}
+ status.append(retry,attach)
  return
  }
  $('bar').max=target.getDuration()||data.at(-1).end||1
