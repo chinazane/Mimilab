@@ -52,6 +52,6 @@ MimiLab has no sign-in or access controls. Anyone who can reach a public deploym
 
 ### Optional fallback for YouTube rate limits
 
-On Render, open the web service, choose **Environment**, and add a secret named `SUPADATA_API_KEY` from the [Supadata dashboard](https://dash.supadata.ai/). Save and deploy. Leave it unset to keep direct YouTube retrieval only. Never put the key in Git, browser code, or a chat.
+Create an API key in the [Supadata dashboard](https://dash.supadata.ai/), then add it to Render as `SUPADATA_API_KEY`. You can add it directly to the **Mimilab** web service under **Environment Variables**, or add it to an environment group and link that group to the service under **Linked Environment Groups**. Choose **Link, rebuild, and deploy** (or save and deploy after adding a service variable) so the running server receives the key. If you use a project environment group, make sure it is linked to the Mimilab service in that environment. Leave the variable unset to keep direct YouTube retrieval only. Never put the key in Git, browser code, or a chat.
 
 After a YouTube 429, an uncached lookup can send the video URL and preferred language to [Supadata](https://docs.supadata.ai/get-transcript). MimiLab requests existing timed captions only (`mode=native`). It does not request AI-generated transcripts. Uploaded subtitles bypass this provider. The same server cache stores successful results. On public deployments, all visitors share the account's quota. Use the free plan without paid overages and check [current limits](https://supadata.ai/pricing).
