@@ -49,3 +49,9 @@ MimiLab needs a running Node.js server for captions, Japanese word analysis, and
 The Blueprint requests the free plan and uses the service name `mimilab`. The server reads `PORT` from the hosting environment. The caption cache can disappear when the host resets the filesystem.
 
 MimiLab has no sign-in or access controls. Anyone who can reach a public deployment can use its playback and translation endpoints.
+
+### Optional fallback for YouTube rate limits
+
+On Render, open the web service, choose **Environment**, and add a secret named `SUPADATA_API_KEY` from the [Supadata dashboard](https://dash.supadata.ai/). Save and deploy. Leave it unset to keep direct YouTube retrieval only. Never put the key in Git, browser code, or a chat.
+
+After a YouTube 429, an uncached lookup can send the video URL and preferred language to [Supadata](https://docs.supadata.ai/get-transcript). MimiLab requests existing timed captions only (`mode=native`). It does not request AI-generated transcripts. Uploaded subtitles bypass this provider. The same server cache stores successful results. On public deployments, all visitors share the account's quota. Use the free plan without paid overages and check [current limits](https://supadata.ai/pricing).

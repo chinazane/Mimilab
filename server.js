@@ -1,4 +1,5 @@
 const app=require('express')(), captionTrack=require('./captions')
+const fallback=require('./fallback')
 const fs=require('node:fs/promises')
 const validLanguage=code=>typeof code==='string'&&/^[a-z]{2,3}(-[a-zA-Z0-9]{2,8}){0,3}$/.test(code)
 const pending=new Map()
@@ -16,6 +17,7 @@ async function loadCaptions(id,lang){
  try{return JSON.parse(await fs.readFile(path,'utf8'))}catch{}
  const signal=AbortSignal.timeout(240000)
  let track
+ try{
  if(process.env.MIMILAB_SEPARATE_CAPTIONS==='1'){
  const response=await fetch('http://127.0.0.1:'+(process.env.CAPTION_PORT||3143)+'/'+id+'?lang='+lang,{signal})
  if(!response.ok){
@@ -26,6 +28,7 @@ async function loadCaptions(id,lang){
  }else{
  track=await captionTrack(id,signal,lang)
  }
+ }catch(err){track=await fallback(err,id,lang,signal)}
  if(track.length){
  try{
  await fs.mkdir(__dirname+'/.captions',{recursive:true})
@@ -67,7 +70,7 @@ require('kuromoji').builder({dicPath:'node_modules/kuromoji/dict'}).build((err,t
  return res.status(502).json({error:'Could not retrieve captions from YouTube. Retry or import the video with an SRT or VTT file.'})
  }
  lang=track[0]?.lang||lang
- const scale=track.some(c=>c.duration>100)||track.every(c=>Number.isInteger(c.duration)&&Number.isInteger(c.offset))&&track.some(c=>c.duration>30)?1000:1
+ const scale=track[0]?.unit==='ms'||track.some(c=>c.duration>100)||track.every(c=>Number.isInteger(c.duration)&&Number.isInteger(c.offset))&&track.some(c=>c.duration>30)?1000:1
  lines=track.map(c=>({text:c.text,t:c.offset/scale,end:(c.offset+c.duration)/scale}))
  }
  if(!lines.length)return res.status(422).json({error:'No captions returned. Import again with an SRT or VTT file.'})
