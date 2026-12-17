@@ -47,10 +47,7 @@ dialog{padding:28px;width:min(92%,450px)}dialog::backdrop{background:#12252666}#
   #mic{grid-row:3;grid-column:6}
   footer{border:0;padding:0}
   aside{display:block;margin:10px 10px 0;min-height:0}
-  .head,.opts{padding:10px 12px;gap:6px}
-  .head h2{font-size:17px}
-  .opts{flex-wrap:nowrap;padding-bottom:10px}
-  .opts button{flex:1;min-width:0;padding:7px 4px;gap:3px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .head,.opts{display:none}
   #list{height:auto;max-height:none;overflow:visible;padding:4px}
   .row{padding:14px 10px}
   .words{gap:6px}

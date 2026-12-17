@@ -59,7 +59,10 @@ function start(){
 }
 function focusLine(){
  const row=$('list').children[idx]
- if(row)$('list').scrollTop+=row.getBoundingClientRect().top-$('list').getBoundingClientRect().top-(window.innerWidth<=850?4:65)
+ if(!row)return
+ if(window.matchMedia('(max-width:850px) and (orientation:portrait)').matches){
+ window.scrollBy({top:row.getBoundingClientRect().top-72,behavior:'smooth'})
+ }else $('list').scrollTop+=row.getBoundingClientRect().top-$('list').getBoundingClientRect().top-(window.innerWidth<=850?4:65)
 }
 const pos={'名詞':'Noun','助詞':'Particle','形容詞':'Adjective','動詞':'Verb','助動詞':'Auxiliary','副詞':'Adverb','感動詞':'Interjection'}
 function explainLine(){
