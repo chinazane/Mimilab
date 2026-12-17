@@ -26,19 +26,26 @@ dialog{padding:28px;width:min(92%,450px)}dialog::backdrop{background:#12252666}#
 }
 @media(max-width:850px) and (orientation:portrait){
   nav{height:56px}
-  main{display:block;width:100%;max-width:none;height:auto;margin:6px auto 0;padding-bottom:calc(195px + env(safe-area-inset-bottom))}
+  main{display:block;width:100%;max-width:none;height:auto;margin:6px auto 0;padding-bottom:calc(125px + env(safe-area-inset-bottom))}
   section{position:static;overflow:visible;border:0;border-radius:0;background:transparent;box-shadow:none}
   #stage{width:100%;max-width:none;margin:0;aspect-ratio:16/9;border-radius:16px;overflow:hidden}
   #center{width:54px;height:54px}
-  article{position:fixed;z-index:12;left:0;right:0;bottom:0;margin:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));border:1px solid var(--line);border-radius:18px 18px 0 0;background:white;box-shadow:0 -5px 18px #26382718}
-  #titleText{font-size:16px;margin:0 0 4px}
-  .time{gap:9px}
-  .controls{margin:5px 0;max-width:none;gap:4px}
-  .controls button{flex:1;min-width:44px;padding:4px;gap:2px;font-size:11px}
+  article{position:fixed;z-index:12;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:3px;row-gap:2px;margin:0;padding:7px 8px calc(7px + env(safe-area-inset-bottom));border:1px solid var(--line);border-radius:18px 18px 0 0;background:white;box-shadow:0 -5px 18px #26382718}
+  #titleText,.time,#detail{grid-column:1/-1}
+  #titleText{font-size:15px;margin:0 0 2px}
+  .time{gap:8px}
+  .controls,footer{display:contents}
+  .controls button,footer button{width:100%;min-width:0;min-height:44px;padding:2px 1px;gap:2px;font-size:10px}
+  .controls svg,footer svg{width:18px;height:18px}
   #prev,#next{display:none}
-  #play{flex:0 0 48px;width:48px;height:48px}
-  footer{justify-content:space-around;gap:8px;padding-top:5px}
-  footer button{flex:1;min-width:44px;min-height:46px;padding:3px;flex-direction:column;gap:2px;font-size:11px}
+  #pin{grid-row:3;grid-column:1}
+  #explain{grid-row:3;grid-column:2}
+  #repeat{grid-row:3;grid-column:3}
+  #speed{grid-row:3;grid-column:4}
+  #play{grid-row:3;grid-column:5;width:40px;height:40px;justify-self:center}
+  #play svg{width:22px;height:22px}
+  #mic{grid-row:3;grid-column:6}
+  footer{border:0;padding:0}
   aside{display:block;margin:10px 10px 0;min-height:0}
   .head,.opts{padding:10px 12px;gap:6px}
   .head h2{font-size:17px}
