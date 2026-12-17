@@ -50,10 +50,16 @@ if(process.env.LOCAL_PORT)app.use((req,res,next)=>{
 })
 app.use(require('express').static('public'),require('express').json({limit:'1mb'}))
 app.get('/icons.js',(_,res)=>res.sendFile(__dirname+'/node_modules/lucide/dist/umd/lucide.min.js'))
-require('kuromoji').builder({dicPath:'node_modules/kuromoji/dict'}).build((err,tokenizer)=>{
- if(err) throw err
- app.post('/lesson',async({body:{id,lines,lang='auto'}},res)=>{
+const tokenizerReady=new Promise((resolve,reject)=>{
+ require('kuromoji').builder({dicPath:require('path').join(__dirname,'node_modules/kuromoji/dict')}).build((err,tokenizer)=>{
+  if(err)reject(err)
+  else resolve(tokenizer)
+ })
+})
+tokenizerReady.catch(err=>console.error('Tokenizer initialization failed',err))
+app.post('/lesson',async({body:{id,lines,lang='auto'}},res)=>{
  try{
+ const tokenizer=await tokenizerReady
  if(lang!=='auto'&&!validLanguage(lang))return res.status(400).json({error:'Invalid language code.'})
  if(id && !/^[\w-]{11}$/.test(id)) throw Error()
  if(!id)res.set('X-MimiLab-Captions','2')
@@ -82,14 +88,16 @@ require('kuromoji').builder({dicPath:'node_modules/kuromoji/dict'}).build((err,t
  return [s,/[一-龯々]/.test(s)?k:'',w.pos==='記号'?'':toRomaji(w.pronunciation&&w.pos==='助詞'?w.pronunciation:k),w.pos,w.basic_form==='*'?s:w.basic_form]
  })})))
  }catch{res.status(422).json({error:'Could not process the caption data. Check the subtitle file or try another video.'})}
- })
- app.post('/translate',async(req,res)=>{
+})
+app.post('/translate',async(req,res)=>{
  const {text,from,to}=req.body
  if(!Array.isArray(text)||!validLanguage(to)||(from!=='auto'&&!validLanguage(from)))return res.status(400).json([])
  try{res.json((await translate(text.join('\n'),{from,to,fetchOptions:{signal:AbortSignal.timeout(10000)}})).text.split('\n'))}
  catch{res.json([])}
- })
+})
+module.exports=app
+if(require.main===module){
  if(!process.env.PORT&&!process.env.LOCAL_PORT)app.listen(3141,'127.0.0.1')
  const port=Number(process.env.PORT||process.env.LOCAL_PORT||3142)
  app.listen(port,process.env.PORT?'0.0.0.0':'127.0.0.1',()=>console.log('MimiLab listening on',port))
-})
+}
