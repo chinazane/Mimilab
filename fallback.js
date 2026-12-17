@@ -5,7 +5,7 @@ function failure(message,status=422,retryAfter){
 
 module.exports=async function fallback(error,id,lang,signal){
  const key=process.env.SUPADATA_API_KEY?.trim()
- if(error.status!==429||!key||signal.aborted)throw error
+ if(![403,429].includes(error.status)||!key||signal.aborted)throw error
  const now=Date.now()
  if(now<nextRequest)throw failure('Transcript fallback is busy.',429,Math.ceil((nextRequest-now)/1000))
  nextRequest=now+1000
@@ -24,7 +24,7 @@ module.exports=async function fallback(error,id,lang,signal){
    throw failure('The fallback provider is limiting requests.',429,seconds)
   }
   if([401,402,403].includes(response.status))
-   throw failure('The transcript fallback could not authenticate or has no credits. Check the Render settings.')
+   throw failure('The transcript fallback could not authenticate or has no credits. Check SUPADATA_API_KEY and your Supadata credits.')
   if(response.status!==200)throw failure('No existing transcript was returned by the fallback provider. Try attaching subtitles.')
   const {content,lang:detected}=await response.json()
   if(!Array.isArray(content)||!content.length)throw failure('No timed captions available. Attach an SRT or VTT file.')
