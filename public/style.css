@@ -27,7 +27,7 @@ dialog{padding:28px;width:min(92%,450px)}dialog::backdrop{background:#12252666}#
 @media(max-width:850px) and (orientation:portrait){
   nav{height:56px}
   main{display:block;width:100%;max-width:none;height:auto;margin:6px auto 0;padding-bottom:calc(125px + env(safe-area-inset-bottom))}
-  section{position:static;overflow:visible;border:0;border-radius:0;background:transparent;box-shadow:none}
+  section{position:sticky;top:0;z-index:5;overflow:visible;border:0;border-radius:0;background:transparent;box-shadow:none}
   #stage{width:100%;max-width:none;margin:0;aspect-ratio:16/9;border-radius:16px;overflow:hidden}
   #center{width:54px;height:54px}
   article{position:fixed;z-index:12;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:3px;row-gap:2px;margin:0;padding:7px 8px calc(7px + env(safe-area-inset-bottom));border:1px solid var(--line);border-radius:18px 18px 0 0;background:white;box-shadow:0 -5px 18px #26382718}
