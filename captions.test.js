@@ -9,7 +9,7 @@ test('transient error and empty result recover on the next attempt',async t=>{
  assert.equal((await load('test',new AbortController().signal))[0].text,'日本語')
  assert.equal(mock.mock.callCount(),3)
 })
-for(const [status,error] of [[422,new yt.YoutubeTranscriptNotAvailableLanguageError('ja',['en'],'test')],[429,new yt.YoutubeTranscriptTooManyRequestError()]]){
+for(const [status,error] of [[422,new yt.YoutubeTranscriptNotAvailableLanguageError('ja',['en'],'test')]]){
  test('reports '+status+' without retrying',async t=>{
  const mock=t.mock.method(yt,'fetchTranscript',async()=>{throw error})
  await assert.rejects(load('test',new AbortController().signal),{status})
@@ -53,4 +53,26 @@ test('empty timed text uses the watch page caption track',async t=>{
  const result=await load('ewHktqEnxTQ',new AbortController().signal)
  assert.equal(result[0].text,'日本語')
  assert.equal(count,2)
+})
+
+test('429 stops fallback and pauses new lookups until Retry-After expires',async t=>{
+ let now=Date.now()
+ t.mock.method(Date,'now',()=>now)
+ const request=t.mock.method(global,'fetch',async()=>new Response('',{status:429,headers:{'Retry-After':'90'}}))
+ const signal=new AbortController().signal
+ await assert.rejects(load('ewHktqEnxTQ',signal),{status:429,retryAfter:90})
+ now+=30000
+ await assert.rejects(load('pjHy2h8oKf8',signal),{status:429,retryAfter:60})
+ assert.equal(request.mock.callCount(),1)
+ now+=60001
+ t.mock.method(yt,'fetchTranscript',async()=>[{text:'ready'}])
+ assert.equal((await load('pjHy2h8oKf8',signal))[0].text,'ready')
+})
+test('watch page 429 without Retry-After uses a 60-second pause',async t=>{
+ delete require.cache[require.resolve('./captions')]
+ const lookup=require('./captions')
+ const request=t.mock.method(global,'fetch',async url=>url.includes('/watch?')
+  ?new Response('Too many requests',{status:429}):Response.json({}))
+ await assert.rejects(lookup('ewHktqEnxTQ',new AbortController().signal),{status:429,retryAfter:60})
+ assert.equal(request.mock.callCount(),2)
 })

@@ -6,6 +6,6 @@ app.get('/:id',async(req,res)=>{
  try{
  const signal=AbortSignal.timeout(240000)
  res.json(await captionTrack(id,signal,req.query.lang||'auto'))
- }catch(err){res.status(err.status||502).json({error:err.message})}
+ }catch(err){res.status(err.status||502).json({error:err.message,retryAfter:err.retryAfter})}
 })
 app.listen(Number(process.env.CAPTION_PORT||3143),'127.0.0.1')

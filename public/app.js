@@ -350,6 +350,16 @@ async function importVideo(later){
  status.textContent=data?.error||'Could not reach the MimiLab server. Playback is still available.'
  const retry=document.createElement('button')
  retry.textContent='Retry captions'
+ if(data?.retryAfter){
+ const available=Date.now()+data.retryAfter*1000
+ const tick=()=>{
+ const left=Math.ceil((available-Date.now())/1000)
+ retry.disabled=left>0
+ retry.textContent=left>0?'Retry in '+fmt(left):'Retry captions'
+ if(left>0&&target===player)setTimeout(tick,1000)
+ }
+ tick()
+ }
  retry.onclick=()=>{
  status.textContent='Loading captions…'
  showCaptions(waitForCaptions(item,report))

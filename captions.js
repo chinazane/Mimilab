@@ -1,15 +1,32 @@
 const yt=require('youtube-transcript')
 
+let limitedUntil=0
+function rateLimit(header){
+ const now=Date.now()
+ const delay=header&&/^\d+$/.test(header)?Number(header)*1000:Date.parse(header)-now
+ limitedUntil=Math.max(limitedUntil,now+(delay>0?delay:60000))
+}
+function checkLimit(){
+ const retryAfter=Math.ceil((limitedUntil-Date.now())/1000)
+ if(retryAfter>0)throw Object.assign(Error('YouTube is limiting this server’s caption requests.'),{status:429,retryAfter})
+}
+
 async function captionTrack(id,signal,language='auto'){
  for(let attempt=0;attempt<3;attempt++){
+  checkLimit()
   // Give slow first downloads two minutes. The last attempt uses the remaining overall budget.
   const timeout=attempt===2?signal:AbortSignal.any([signal,AbortSignal.timeout(attempt===0?120000:60000)])
   let status,stage,playability
   const started=Date.now()
   const options={lang:language==='auto'?undefined:language,fetch:async(url,opts)=>{
+   checkLimit()
    stage=new URL(url).pathname
    const response=await fetch(url,{...opts,signal:timeout})
    status=response.status
+   if(status===429){
+    rateLimit(response.headers.get('retry-after'))
+    checkLimit()
+   }
    if(stage==='/watch'&&response.ok){
     const page=await response.text()
     playability=yt.YoutubeTranscript.parseInlineJson(page,'ytInitialPlayerResponse')?.playabilityStatus?.status
@@ -25,8 +42,10 @@ async function captionTrack(id,signal,language='auto'){
    throw Error('Empty track')
   }catch(error){
    console.warn('Caption lookup',id,attempt+1,stage,status,playability,error.constructor.name,error.cause?.code||error.name,Date.now()-started+'ms')
-   if(status===429||error instanceof yt.YoutubeTranscriptTooManyRequestError)
-    throw Object.assign(Error('YouTube is limiting requests. Please try again later.'),{status:429})
+   if(status===429||error instanceof yt.YoutubeTranscriptTooManyRequestError){
+    if(limitedUntil<=Date.now())rateLimit()
+    checkLimit()
+   }
    if(status===403||playability==='LOGIN_REQUIRED')
     throw Object.assign(Error('YouTube refused the server’s caption request. The embedded player can still work. Attach a subtitle file to continue.'),{status:403})
    if(error instanceof yt.YoutubeTranscriptNotAvailableLanguageError)

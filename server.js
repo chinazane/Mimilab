@@ -20,7 +20,7 @@ async function loadCaptions(id,lang){
  const response=await fetch('http://127.0.0.1:'+(process.env.CAPTION_PORT||3143)+'/'+id+'?lang='+lang,{signal})
  if(!response.ok){
  const result=await response.json().catch(()=>({}))
- throw Object.assign(Error(result.error||'Caption service unavailable.'),{status:response.status})
+ throw Object.assign(Error(result.error||'Caption service unavailable.'),{status:response.status,retryAfter:result.retryAfter})
  }
  track=await response.json()
  }else{
@@ -60,7 +60,8 @@ require('kuromoji').builder({dicPath:'node_modules/kuromoji/dict'}).build((err,t
  try{track=await captions(id,lang)}
  catch(err){
  if(err.status===502)res.set('X-Caption-Attempts','3')
- if(err.status)return res.status(err.status).json({error:err.message})
+ if(err.retryAfter)res.set('Retry-After',String(err.retryAfter))
+ if(err.status)return res.status(err.status).json({error:err.message,retryAfter:err.retryAfter})
  if(err.cause?.code==='ECONNREFUSED')return res.status(503).json({error:'New YouTube captions are temporarily offline. Saved lessons and SRT/VTT imports still work.'})
  if(err.name==='TimeoutError')return res.status(504).json({error:'YouTube did not respond within 4 minutes. Retry or attach an SRT or VTT file.'})
  return res.status(502).json({error:'Could not retrieve captions from YouTube. Retry or import the video with an SRT or VTT file.'})
