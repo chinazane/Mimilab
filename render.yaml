@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: kikujp
+    name: mimilab
     runtime: node
     plan: free
     buildCommand: npm ci

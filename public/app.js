@@ -1,5 +1,35 @@
 const $=id=>document.getElementById(id), dialog=document.querySelector('dialog')
 const api=async(path,data)=>(await fetch('/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})).json()
+let lessonURL='/lesson'
+const names=new Intl.DisplayNames(['en'],{type:'language'})
+function languageName(code){
+ if(code==='auto')return 'Auto'
+ try{return names.of(code)||code}catch{return code}
+}
+const codes='af am ar as az be bg bn bo br bs ca ceb co cs cy da de el en eo es et eu fa fi fil fr fy ga gd gl gu ha haw he hi hmn hr ht hu hy id ig is it ja jv ka kk km kn ko ku ky la lb lo lt lv mg mi mk ml mn mr ms mt my ne nl no ny pa pl ps pt pt-BR ro ru sd si sk sl sm sn so sq sr st su sv sw ta te tg th tk tl tr tt ug uk ur uz vi xh yi yo zh zh-CN zh-Hans zh-Hant zh-TW zu'.split(' ')
+for(const select of [$('sourceLang'),$('targetLang')]){
+ for(const code of codes.sort((a,b)=>languageName(a).localeCompare(languageName(b))))select.add(new Option(languageName(code),code))
+ select.add(new Option('Other language code…','other'))
+ const input=document.createElement('input')
+ input.placeholder='e.g. en-GB';input.hidden=true
+ select.after(input)
+ select.onchange=()=>{input.hidden=select.value!=='other'}
+}
+function setLanguages(item={}){
+ for(const [select,code] of [[$('sourceLang'),item.source||'auto'],[$('targetLang'),item.target||'zh-CN']]){
+ select.value=code
+ if(!select.value){select.value='other';select.nextSibling.value=code}
+ select.onchange()
+ }
+}
+function language(id){
+ const select=$(id)
+ if(select.value!=='other')return select.value
+ const code=select.nextSibling.value.trim()
+ if(!/^[a-z]{2,3}(-[a-zA-Z0-9]{2,8}){0,3}$/.test(code))throw Error('Enter a language code such as en or en-GB.')
+ return Intl.getCanonicalLocales(code)[0]
+}
+setLanguages()
 const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 let lines=[],idx=-1,t=0,playing=false,rate=1,player,last=0,rec,spoken=-1
 const on=id=>$(id).classList.contains('on')
@@ -29,7 +59,7 @@ function start(){
 }
 function focusLine(){
  const row=$('list').children[idx]
- if(row)$('list').scrollTop+=row.getBoundingClientRect().top-$('list').getBoundingClientRect().top-65
+ if(row)$('list').scrollTop+=row.getBoundingClientRect().top-$('list').getBoundingClientRect().top-(window.innerWidth<=850?4:65)
 }
 const pos={'名詞':'Noun','助詞':'Particle','形容詞':'Adjective','動詞':'Verb','助動詞':'Auxiliary','副詞':'Adverb','感動詞':'Interjection'}
 function explainLine(){
@@ -68,24 +98,34 @@ setInterval(()=>{
 function span(cls,text,parent){
  const el=document.createElement('span');el.className=cls;el.textContent=text;parent.append(el);return el
 }
-function render(data){
- lines=data;idx=-1;t=0;$('list').replaceChildren()
+function render(data,position=0,target='zh-CN'){
+ const japanese=!!data[0]?.words
+ for(const key of ['furi','roma'])document.querySelector('[data-key='+key+']').hidden=!japanese
+ $('explain').hidden=!japanese
+ if(!japanese)$('explain').classList.remove('on')
+ const toggle=document.querySelector('[data-key=zh]')
+ toggle.hidden=target==='off'||!data.length
+ toggle.textContent=target==='off'?'Translation':languageName(target)
+
+ lines=data;idx=-1;t=position;$('list').replaceChildren()
  for(const id of ['repeat','pin','prev','next','explain'])$(id).disabled=!data.length
  if(!data.length){
- span('zh','Japanese captions unavailable. Import again with an SRT or VTT file to study along.',$('list'))
+ span('zh','Captions unavailable. Import again with an SRT or VTT file to study along.',$('list'))
  $('detail').hidden=true
  }
- data.forEach(({words,t,zh},i)=>{
+ data.forEach(({words,t,zh,text,lang},i)=>{
  const row=document.createElement('button');row.className='row'
  span('stamp',fmt(t),row)
- const body=span('','',row),group=span('words','',body)
- for(const [s,k,r,p] of words){
+ const body=span('','',row),group=span(words?'words':'original',words?'':text,body)
+ if(!words){group.dir='auto';if(lang!=='auto')group.lang=lang}
+
+ for(const [s,k,r,p] of words||[]){
  const word=span('word','',group)
  word.style.setProperty('--mark',({'名詞':'#ffdb75','助詞':'#8edbd0','動詞':'#abd98e','助動詞':'#fcb69d'})[p]||'transparent')
  for(const [type,value] of [['em',k],['u',s],['sub',r]]){
  const el=document.createElement(type);el.textContent=value;word.append(el)}
  }
- span('zh',zh||'Translating…',body)
+ if(target!=='off')span('zh',zh||'Translating…',body).dir='auto'
  row.onclick=()=>{seek(t);if(!playing)start()}
  $('list').append(row)
  })
@@ -124,7 +164,11 @@ $('mic').onclick=async()=>{
  rec.start();$('mic').lastChild.textContent='Stop'
  }catch{alert('Allow microphone access to record your voice.')}
 }
-$('add').onclick=()=>{pause();dialog.showModal()}
+function videoId(){
+ return $('url').value.trim().match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/|^)([\w-]{11})(?:[?&#/]|$)/)?.[1]
+}
+$('url').oninput=()=>setLanguages(readVideo(videoId())||{})
+$('add').onclick=()=>{pause();$('err').textContent='';$('url').value=current?'https://youtu.be/'+current:'';setLanguages(readVideo(current)||{});dialog.showModal()}
 $('closeBtn').onclick=()=>dialog.close()
 function subtitles(text){
  const seconds=s=>s.replace(',','.').split(':').reduce((a,n)=>a*60+Number(n),0)
@@ -133,10 +177,24 @@ function subtitles(text){
  return m?[{t:seconds(m[1]),end:seconds(m[2]),text:m[3].replace(/<[^>]*>/g,'').trim()}]:[]
  })
 }
-async function translations(data){
+async function translateBatch(text,from,to){
+ if(!['localhost','127.0.0.1'].includes(location.hostname))return api('translate',{text,from,to})
+ const url=new URL('https://translate.googleapis.com/translate_a/single')
+ url.search=new URLSearchParams({client:'gtx',sl:from,tl:to,dt:'t',q:text.join('\n')})
+ const response=await fetch(url,{signal:AbortSignal.timeout(10000),referrerPolicy:'no-referrer'})
+ const result=await response.json()
+ return result[0].map(part=>part[0]).join('').split('\n')
+}
+async function translations(data,to){
+ if(to==='off')return
+ const source=data[0].lang||'auto'
+ const normalize=code=>code==='zh-Hant'?'zh-TW':code==='zh-Hans'?'zh-CN':code.startsWith('zh-')?code:code.split('-')[0]
+ const from=normalize(source)
+ to=normalize(to)
+
  for(let i=0;i<data.length;i+=20){
  const batch=data.slice(i,i+20)
- const result=await api('translate',batch.map(l=>l.text.replace(/\s+/g,' '))).catch(()=>[])
+ const result=from===to?batch.map(l=>l.text):await translateBatch(batch.map(l=>l.text.replace(/\s+/g,' ')),from,to).catch(()=>[])
  if(lines!==data)return
  batch.forEach((l,j)=>$('list').children[i+j].querySelector('.zh').textContent=result.length===batch.length?result[j]:'Translation unavailable')
  }
@@ -170,7 +228,7 @@ function showLibrary(){
  const label=span('',item.title||item.id,row)
  span('status',(item.time?'Resume at '+fmt(item.time):'Saved')+' · '+new Date(item.updated).toLocaleDateString(),label)
  row.onclick=()=>{
- $('shelf').close();$('url').value='https://youtu.be/'+item.id
+ $('shelf').close();setLanguages(item);$('url').value='https://youtu.be/'+item.id
  $('file').value='';dialog.showModal();$('load').click()
  }
  entries.append(row)
@@ -181,12 +239,60 @@ $('library').onclick=showLibrary
 $('dismiss').onclick=()=>$('shelf').close()
 $('save').onclick=()=>importVideo(true)
 $('load').onclick=()=>importVideo(false)
+let captionController
+async function waitForCaptions(item,report){
+ captionController?.abort()
+ const controller=captionController=new AbortController()
+ const started=Date.now()
+ const deadline=started+240000
+ const timeout=setTimeout(()=>controller.abort(),240000)
+ let attempt=0,retryAt=0,reason=''
+ const update=()=>{
+ const now=Date.now()
+ const task=item.lines?'Processing subtitles':'Requesting captions'
+ const status=retryAt?reason+' Retrying in '+Math.max(1,Math.ceil((retryAt-now)/1000))+'s':task
+ report(status+' · Attempt '+attempt+' · '+fmt(Math.floor((now-started)/1000))+' elapsed')
+ }
+ const timer=setInterval(update,1000)
+ const body=JSON.stringify({id:item.id,lines:item.lines,lang:item.source})
+ try{
+ while(!controller.signal.aborted&&Date.now()<deadline){
+ attempt++
+ retryAt=0
+ update()
+ try{
+ const response=await fetch(lessonURL,{method:'POST',headers:{'Content-Type':'application/json'},body,signal:controller.signal})
+ const data=await response.json()
+ if(controller.signal.aborted||Date.now()>=deadline)break
+ if(Array.isArray(data)&&data.some(line=>line.text?.trim()))return data
+ if(response.status>=400&&response.status<500&&response.status!==408)return data
+ reason=data?.error||'No caption text received.'
+ }catch(error){
+ if(controller.signal.aborted)break
+ reason=error.name==='SyntaxError'?'Incomplete caption response.':'Cannot reach MimiLab.'
+ }
+ const delay=Math.min(2000*2**(attempt-1),15000,deadline-Date.now())
+ if(delay<=0)break
+ retryAt=Date.now()+delay
+ update()
+ await new Promise(resolve=>{
+ const done=()=>{clearTimeout(id);controller.signal.removeEventListener('abort',done);resolve()}
+ const id=setTimeout(done,delay)
+ controller.signal.addEventListener('abort',done,{once:true})
+ })
+ }
+ return {error:'No captions received within 4 minutes. Playback is still available.'}
+ }finally{
+ clearTimeout(timeout)
+ clearInterval(timer)
+ }
+}
 async function importVideo(later){
  $('save').disabled=$('load').disabled=true;$('err').textContent=''
  try{
- const id=$('url').value.trim().match(/(?:v=|youtu\.be\/|shorts\/|embed\/|^)([\w-]{11})(?:[?&#/]|$)/)?.[1]
+ const id=videoId()
  if(!id)throw Error('Enter a YouTube video link.')
- const item={id,time:0,...readVideo(id),updated:Date.now()}
+ const item={id,time:0,...readVideo(id),source:language('sourceLang'),target:language('targetLang'),updated:Date.now()}
  const file=$('file').files[0]
  if(file){
  item.lines=subtitles(await file.text())
@@ -203,9 +309,13 @@ async function importVideo(later){
  }).catch(()=>{})
  return
  }
- $('load').textContent='Loading captions…'
- let data=await api('lesson',{id,lines:item.lines})
- if(data.error)data=[]
+ $('load').textContent='Loading video…'
+ let progress='Requesting captions…',statusLabel
+ function report(message){
+ progress=message
+ if(statusLabel)statusLabel.textContent=message
+ }
+ const firstRequest=waitForCaptions(item,report)
  if(!window.YT?.Player)await new Promise((resolve,reject)=>{
  window.onYouTubeIframeAPIReady=resolve
  const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>reject(Error('YouTube unavailable'));document.head.append(s)
@@ -213,23 +323,48 @@ async function importVideo(later){
  })
  pause();current='';player?.destroy()
  player=new YT.Player('embed',{videoId:id,playerVars:{playsinline:1,start:Math.floor(item.time)},events:{
- onReady:({target})=>{
- $('bar').max=target.getDuration()||data.at(-1)?.end||1
- $('tag').textContent='YOUTUBE　 /　 JAPANESE';$('titleText').textContent=target.getVideoData().title||'YouTube listening'
+ onReady:async({target})=>{
+ if(target!==player)return
+ $('bar').max=target.getDuration()||item.time+1
+ $('tag').textContent='YOUTUBE';$('titleText').textContent=target.getVideoData().title||'YouTube listening'
  current=id;lastSaved=item.time
  storeVideo({...item,title:target.getVideoData().title||item.title})
- rate=1;$('speed').firstChild.textContent='1×';render(data)
- t=item.time;sync();if(on('follow')&&idx>=0)focusLine()
- dialog.close();translations(data)
+ rate=1;$('speed').firstChild.textContent='1×';render([],item.time)
+ statusLabel=$('list').firstChild
+ statusLabel.textContent=progress
+ dialog.close()
+ async function showCaptions(request){
+ const data=await request
+ if(target!==player||current!==id)return
+ if(!Array.isArray(data)||!data.length){
+ const status=$('list').firstChild
+ status.textContent=data?.error||'Could not reach the MimiLab server. Playback is still available.'
+ const retry=document.createElement('button')
+ retry.textContent='Retry captions'
+ retry.onclick=()=>{
+ status.textContent='Loading captions…'
+ showCaptions(waitForCaptions(item,report))
+ }
+ status.append(retry)
+ return
+ }
+ $('bar').max=target.getDuration()||data.at(-1).end||1
+ $('tag').textContent='YOUTUBE　 /　 '+languageName(data[0].lang||'auto').toUpperCase()
+ render(data,t,item.target)
+ translations(data,item.target)
+ }
+ await showCaptions(firstRequest)
  },
  onStateChange:e=>{playing=e.data===1;if(e.data===2||playing||e.data===0){t=e.data===0?0:e.target.getCurrentTime();sync();saveProgress()}paint()},
- onError:()=>{$('err').textContent='YouTube cannot play this embed. Try another video.';dialog.showModal()}
+ onError:()=>{captionController?.abort();$('err').textContent='YouTube cannot play this embed. Try another video.';dialog.showModal()}
  }})
- }catch(e){$('err').textContent=e.message}
+ }catch(e){if($('load').textContent==='Loading video…')captionController?.abort();$('err').textContent=e.message}
  finally{$('save').disabled=$('load').disabled=false;$('load').textContent='Load video'}
 }
-paint();api('lesson',{}).then(data=>{
+paint();fetch('/lesson',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(async response=>{
+ if(['3141','3142','3145'].includes(location.port)&&!response.headers?.has('X-MimiLab-Captions'))lessonURL='http://127.0.0.1:3147/lesson'
+ const data=await response.json()
  render(data)
  const video=new URLSearchParams(location.search).get('v')
- if(video){$('url').value=video;$('add').click();$('load').click()}
+ if(video){$('add').click();$('url').value=video;$('url').oninput();$('load').click()}
 })

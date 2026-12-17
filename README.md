@@ -1,6 +1,6 @@
 # MimiLab
 
-Practice Japanese listening with YouTube videos. Follow a synchronized transcript, replay a difficult line, and record yourself saying it back.
+Practice listening in multiple languages with YouTube videos. Follow a synchronized transcript, replay a difficult line, and record yourself saying it back.
 
 ## Run locally
 
@@ -17,18 +17,20 @@ Open [MimiLab on localhost](http://127.0.0.1:3142). The included JLPT N5 dialogu
 
 ## Practice with a video
 
-1. Select **Import YouTube** and paste a video link. If you have Japanese subtitles, you can attach an SRT or VTT file.
+1. Select **Import YouTube** and paste a video link. Select a caption language and a translation language, or turn translation off. You can also attach an SRT or VTT file.
 2. Choose **Load video** to practice now or **Save for later** to add it to **Library**.
-3. Listen once with the reading aids hidden. Turn on **Furigana**, **Romaji**, or **Chinese** to check what you heard.
+3. Listen once with the reading aids hidden. Reveal the translation to check what you heard. Japanese lessons also offer **Furigana** and **Romaji**.
 4. Select a transcript line to jump to it. Use **Repeat** to loop the line and **Speed** to change the playback rate.
-5. Select **Explain** to see parts of speech and dictionary forms. Select **Shadow** to record your voice, then **Stop** to listen back. Recording requires microphone permission and HTTPS or localhost.
+5. For Japanese, select **Explain** to see parts of speech and dictionary forms. Select **Shadow** to record your voice, then **Stop** to listen back. Recording requires microphone permission and HTTPS or localhost.
 
-Open **Library** to resume a video from your saved position.
+Open **Library** to resume a video with its saved language choices. To change them, select **Import YouTube** again while the video is open.
+
+**Auto** uses the first available YouTube track for a new video. Existing Japanese lessons can reuse their cached track. For subtitle files, select the source language explicitly if needed. **Other language code** accepts codes such as `en-GB` for regional tracks. YouTube must offer the selected track, and translation availability depends on Google Translate.
 
 ## Captions and privacy
 
-- MimiLab reads existing Japanese captions. It does not transcribe audio. If YouTube blocks caption access or the track is missing, import the video again with a Japanese SRT or VTT file. The video must allow embedded playback.
-- The server processes subtitle text with Kuromoji and WanaKana. It sends caption text, including uploaded subtitles, to Google Translate for Simplified Chinese translations. Machine-generated readings and translations can contain mistakes.
+- MimiLab reads existing captions. It does not transcribe audio. If YouTube blocks caption access or the track is missing, import the video again with an SRT or VTT file. The video must allow embedded playback.
+- The server processes Japanese subtitle text with Kuromoji and WanaKana. With translation enabled, MimiLab sends caption text, including uploaded subtitles, to Google Translate. Machine-generated readings and translations can contain mistakes.
 - The browser stores your library, playback positions, and imported subtitle lines for the current site. They do not sync between devices or between localhost and a hosted site. Clearing site data removes them.
 - Shadow recordings stay in the browser. The server caches downloaded YouTube captions in `.captions/` so later requests for the same video can reuse them.
 
@@ -44,6 +46,6 @@ MimiLab needs a running Node.js server for captions, Japanese word analysis, and
 | Start command | `npm start` |
 | Health check path | `/` |
 
-The Blueprint requests the free plan and uses the service name `kikujp`. The server reads `PORT` from the hosting environment. The caption cache can disappear when the host resets the filesystem.
+The Blueprint requests the free plan and uses the service name `mimilab`. The server reads `PORT` from the hosting environment. The caption cache can disappear when the host resets the filesystem.
 
 MimiLab has no sign-in or access controls. Anyone who can reach a public deployment can use its playback and translation endpoints.
