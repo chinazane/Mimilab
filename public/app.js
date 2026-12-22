@@ -131,8 +131,16 @@ function render(data,position=0,target='zh-CN'){
  }
  if(target!=='off')span('zh',zh||'Translating…',body).dir='auto'
  row.onclick=()=>{seek(t);if(!playing)start()}
- $('list').append(row)
+ const cue=document.createElement('div')
+ cue.className='cue'
+ const mark=document.createElement('button')
+ mark.className='mark'
+ mark.innerHTML='<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>'
+ mark.onclick=()=>newCard(i)
+ cue.append(row,mark)
+ $('list').append(cue)
  })
+ refreshMarks()
  sync();paint()
 }
 $('play').onclick=()=>playing?pause():start()
@@ -300,12 +308,13 @@ async function waitForCaptions(item,report){
  clearInterval(timer)
  }
 }
-async function importVideo(later){
+async function importVideo(later,position){
  $('save').disabled=$('load').disabled=true;$('err').textContent=''
  try{
  const id=videoId()
  if(!id)throw Error('Enter a YouTube video link.')
  const item={id,time:0,...readVideo(id),source:language('sourceLang'),target:language('targetLang'),updated:Date.now()}
+ if(position!==undefined)item.time=position
  const file=$('file').files[0]
  if(file){
  item.lines=subtitles(await file.text())
@@ -390,7 +399,135 @@ async function importVideo(later){
 paint();fetch('/lesson',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(async response=>{
  if(['3141','3142','3145'].includes(location.port)&&!response.headers?.has('X-MimiLab-Captions'))lessonURL='http://127.0.0.1:3147/lesson'
  const data=await response.json()
- render(data)
+ const sample=Number(new URLSearchParams(location.search).get('sample'))
+ render(data,data.some(l=>l.t===sample)?sample:0)
  const video=new URLSearchParams(location.search).get('v')
  if(video){$('add').click();$('url').value=video;$('url').oninput();$('load').click()}
 })
+
+// Flashcards stay in the same browser as the video library.
+const cardKey='mimilab.cards.v1'
+let cards=JSON.parse(localStorage.getItem(cardKey)||'[]')
+let draft,cardIndex=0,showAnswer=false
+function refreshMarks(){
+ $('cardCount').textContent=cards.length
+ $('cardCount').hidden=!cards.length
+ const saved=new Set(cards.filter(c=>c.video===current).map(c=>c.time))
+ $('list').querySelectorAll('.mark').forEach((mark,i)=>{
+ const marked=saved.has(lines[i].t)
+ mark.classList.toggle('saved',marked)
+ mark.title=(marked?'Saved here · Add another flashcard':'Add flashcard')+' · '+fmt(lines[i].t)
+ mark.setAttribute('aria-label',mark.title)
+ })
+}
+function writeCards(next){
+ try{localStorage.setItem(cardKey,JSON.stringify(next))}
+ catch{alert('Browser storage is full or unavailable. Your cards have not changed.');return false}
+ cards=next
+ refreshMarks()
+ return true
+}
+function newCard(i){
+ pause()
+ const line=lines[i]
+ const translation=$('list').children[i].querySelector('.zh')?.textContent
+ const meaning=translation&&!['Translating…','Translation unavailable'].includes(translation)?translation:''
+ draft={video:current,time:line.t,title:$('titleText').textContent,sentence:line.text,context:meaning}
+ $('editorTitle').textContent='New flashcard'
+ $('cardSource').textContent=fmt(line.t)+' · Select a word or edit the front to save a phrase.'
+ $('cardChoices').hidden=false
+ const choices=$('wordChoices')
+ choices.replaceChildren()
+ function choose(button,text,answer){
+ $('cardChoices').querySelector('.on')?.classList.remove('on')
+ button.classList.add('on')
+ $('frontText').value=text
+ $('backText').value=answer
+ $('cardMessage').textContent=''
+ }
+ $('wholeLine').onclick=()=>choose($('wholeLine'),line.text,meaning)
+ $('wholeLine').click()
+ const tokens=line.words||(Intl.Segmenter
+ ?[...new Intl.Segmenter(undefined,{granularity:'word'}).segment(line.text)].filter(part=>part.isWordLike).map(part=>[part.segment])
+ :line.text.split(/\s+/).map(word=>[word]))
+ for(const [word,kana,romaji,part] of tokens){
+ if(part==='記号')continue
+ const button=document.createElement('button')
+ button.textContent=word
+ button.dir='auto'
+ button.onclick=()=>choose(button,word,[kana,romaji].filter(Boolean).join(' · '))
+ choices.append(button)
+ }
+ $('cardEditor').showModal()
+}
+$('cardForm').onsubmit=e=>{
+ e.preventDefault()
+ const front=$('frontText').value.trim(),back=$('backText').value.trim()
+ const next={...draft,front,back}
+ const duplicate=cards.some((c,i)=>i!==draft.edit&&c.video===draft.video&&c.time===draft.time&&c.front===front)
+ if(!front||duplicate){
+ $('cardMessage').textContent=duplicate?'This card is already saved for this line.':'Enter a word or sentence.'
+ return
+ }
+ if(!back&&front===draft.sentence&&!draft.context){
+ $('cardMessage').textContent='Add a meaning or note for the answer.'
+ return
+ }
+ const editing=draft.edit!==undefined
+ delete next.edit
+ if(!writeCards(editing?cards.map((c,i)=>i===draft.edit?next:c):[next,...cards]))return
+ $('cardEditor').close()
+ if(editing)reviewCard(cardIndex)
+}
+function reviewCard(index){
+ showAnswer=false
+ $('review').hidden=!cards.length
+ if(!cards.length){
+ $('cardPosition').textContent='Tap the bookmark beside a transcript line to save a sentence, word or phrase. Cards stay in this browser.'
+ return
+ }
+ cardIndex=(index+cards.length)%cards.length
+ const card=cards[cardIndex]
+ $('cardPosition').textContent=(cardIndex+1)+' of '+cards.length+' · Saved in this browser'
+ $('previousCard').disabled=$('nextCard').disabled=cards.length===1
+ $('cardOrigin').textContent='▶ '+fmt(card.time)+' · '+card.title
+ $('flip').onclick=()=>{showAnswer=!showAnswer;draw()}
+ function draw(){
+ $('cardSide').textContent=showAnswer?'Answer':'Front'
+ $('face').textContent=showAnswer?card.back||card.context||card.sentence:card.front
+ $('example').textContent=showAnswer&&card.front!==card.sentence?
+ [card.sentence,card.context].filter(s=>s&&s!==$('face').textContent).join('\n'):''
+ $('flipHint').textContent=showAnswer?'Show front':'Reveal answer'
+ }
+ draw()
+}
+$('deckBtn').onclick=()=>{pause();reviewCard(0);$('deck').showModal()}
+$('previousCard').onclick=()=>reviewCard(cardIndex-1)
+$('nextCard').onclick=()=>reviewCard(cardIndex+1)
+$('editCard').onclick=()=>{
+ draft={...cards[cardIndex],edit:cardIndex}
+ $('cardChoices').hidden=true
+ $('editorTitle').textContent='Edit flashcard'
+ $('cardSource').textContent=draft.sentence
+ $('frontText').value=draft.front
+ $('backText').value=draft.back
+ $('cardMessage').textContent=''
+ $('cardEditor').showModal()
+}
+$('removeCard').onclick=()=>{
+ if(confirm('Remove this flashcard?')&&writeCards(cards.filter((_,i)=>i!==cardIndex)))reviewCard(Math.min(cardIndex,cards.length-1))
+}
+$('cardOrigin').onclick=()=>{
+ const card=cards[cardIndex]
+ $('deck').close()
+ if(card.video===current){seek(card.time);start();focusLine();return}
+ if(!card.video){location.href=location.pathname+'?sample='+card.time;return}
+ const item=readVideo(card.video)
+ setLanguages(item||{})
+ $('url').value='https://youtu.be/'+card.video
+ $('file').value=''
+ dialog.showModal()
+ importVideo(false,card.time)
+}
+for(const button of document.querySelectorAll('.cardClose'))button.onclick=()=>button.closest('dialog').close()
+refreshMarks()

@@ -69,3 +69,49 @@ dialog{max-height:90dvh;overflow:auto}
 .original{font:600 21px/1.55 system-ui,sans-serif;display:block;text-align:start;white-space:pre-wrap;overflow-wrap:anywhere}
 .row>span:last-child{min-width:0;flex:1}
 .zh{text-align:start;overflow-wrap:anywhere}
+
+/* Flashcards */
+#deckBtn{position:relative}
+#deckBtn span{margin:0;padding:0;border:none;color:inherit}
+#cardCount{border-radius:12px;background:#fff0e9;color:#ac391e;padding:3px 6px;font-size:12px}
+.cue{position:relative}
+.cue.active .row{background:transparent;border-color:transparent}
+.cue .stamp{width:43px;flex:none;text-align:center;padding-top:6px}
+.cue .row{min-height:104px}
+.mark{position:absolute;top:44px;left:14px;width:43px;height:44px;color:#75857f}
+.mark.saved,.mark:hover{color:var(--accent);background:#fff0e9}
+.mark.saved svg{fill:currentColor}
+#cardEditor,#deck{width:min(94%,480px);color:inherit;overflow-wrap:anywhere}
+.cardClose{float:right}
+.cardMeta,#cardOrigin,#example{font-size:14px;line-height:1.55;color:#5b6964}
+#cardChoices,#wordChoices,.cardNav{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#wordChoices{margin:4px 0;max-height:22dvh;overflow:auto}
+#cardChoices button{font-size:16px;background:#f3f5f2;border:1px solid transparent}
+#cardChoices button.on{color:#b63f25;background:#fff0e9;border-color:#f5b4a5}
+#cardForm label{display:block;margin-top:16px;font-weight:bold}
+#cardForm textarea{display:block;width:100%;resize:vertical;border:1px solid #cdd5d0;padding:10px;border-radius:10px;margin-top:6px;font:16px/1.45 system-ui;color:inherit}
+#cardMessage{color:#aa361e}
+.cardPrimary,#nextCard{color:white;background:var(--accent)}
+.cardPrimary{width:100%;padding:14px}
+#flip{width:100%;min-height:230px;flex-direction:column;padding:20px;gap:18px;background:#fff4ee;border:1px solid #f5dcd0;border-radius:18px}
+#flip span{max-width:100%;white-space:pre-line}
+#cardSide,#flipHint{font-size:13px;color:#a33e28}
+#face{font:600 25px/1.5 system-ui}
+#example{font-weight:400}
+.cardNav{justify-content:space-between;margin-top:12px}
+.cardNav button{min-height:44px;padding:10px 18px}
+.cardNav button:disabled{opacity:.5}
+#cardOrigin{width:100%;margin-top:12px;border-block:1px solid var(--line);border-radius:0;padding:14px}
+#removeCard{color:#a33e28}
+@media(max-width:850px){
+ .mark{left:9px;top:38px}
+ .cue .row{min-height:90px}
+ #deckBtn{padding:8px}
+ #cardCount{position:absolute;right:-1px;top:0;font-size:10px;padding:1px 4px}
+}
+@media(max-width:410px){
+ #add svg{display:none}
+ nav{width:98%}
+ #add,#library{padding-inline:4px}
+}
+@media(max-width:355px){nav b svg{display:none}#add,#library{font-size:12px}}

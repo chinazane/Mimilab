@@ -1,6 +1,6 @@
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>MimiLab • Language listening</title>
 <link rel=stylesheet href="/style.css">
-<header><nav><b><i data-lucide=audio-lines></i> MimiLab</b><span>Listening practice</span><button id=library><i data-lucide=library></i>Library</button><button id=add><i data-lucide=plus></i> Import YouTube</button></nav></header>
+<header><nav><b><i data-lucide=audio-lines></i> MimiLab</b><span>Listening practice</span><button id=library><i data-lucide=library></i>Library</button><button id=deckBtn aria-label="Flashcards" title="Flashcards"><i data-lucide=layers></i><span>Flashcards</span><output id=cardCount hidden></output></button><button id=add><i data-lucide=plus></i> Import YouTube</button></nav></header>
 <main><section><div id=stage><canvas width=1400 height=788></canvas><button id=center aria-label=Play><i data-lucide=play></i></button><div id=embed></div></div>
 <article><small id=tag>JLPT N5　 /　 DAILY CONVERSATION</small><h1 id=titleText>Planning a Cherry Blossom Picnic</h1>
 <div class=time><span id=now>0:00</span><input type=range id=bar min=0 max=50 step=.05 value=0 aria-label=Seek><span id=total>0:50</span></div>
@@ -16,4 +16,25 @@
 </div>
 <p>Optional subtitles (.srt or .vtt)</p><input id=file type=file accept=".srt,.vtt"><p>When translation is enabled, caption text is sent to Google Translate.</p><p id=err></p><div class=actions><button id=save>Save for later</button><button id=load>Load video</button></div></dialog>
 <dialog id=shelf><button id=dismiss aria-label="Close library">✕</button><h2>My library</h2><p>Saved and recently watched on this browser</p><div id=entries></div></dialog>
+<dialog id=cardEditor aria-labelledby=editorTitle>
+<button class=cardClose aria-label="Close editor">✕</button>
+<h2 id=editorTitle>New flashcard</h2>
+<p class=cardMeta id=cardSource></p>
+<div id=cardChoices><button id=wholeLine>Whole sentence</button><div id=wordChoices></div></div>
+<form id=cardForm>
+<label>Front<textarea id=frontText rows=2 dir=auto required></textarea></label>
+<label>Meaning or note<textarea id=backText rows=3 dir=auto placeholder="Add a definition or a memory hint"></textarea></label>
+<p id=cardMessage role=status></p>
+<button class=cardPrimary id=saveCard>Save flashcard</button>
+</form></dialog>
+<dialog id=deck aria-labelledby=deckTitle>
+<button class=cardClose aria-label="Close flashcards">✕</button>
+<h2 id=deckTitle>Flashcards</h2>
+<p id=cardPosition class=cardMeta aria-live=polite></p>
+<div id=review>
+<button id=flip><span id=cardSide></span><span id=face dir=auto></span><span id=example dir=auto></span><span id=flipHint></span></button>
+<div class=cardNav><button id=previousCard>Previous</button><button id=nextCard>Next</button></div>
+<button id=cardOrigin></button>
+<div class=cardNav><button id=editCard>Edit</button><button id=removeCard>Remove</button></div>
+</div></dialog>
 <script src="/icons.js"></script><script src="/art.js"></script><script src="/app.js"></script>
