@@ -177,10 +177,12 @@ $('mic').onclick=async()=>{
  }catch{alert('Allow microphone access to record your voice.')}
 }
 function videoId(){
+ const podcast=podcastLink()
+ if(podcast)return podcast.id
  return $('url').value.trim().match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/|^)([\w-]{11})(?:[?&#/]|$)/)?.[1]
 }
-$('url').oninput=()=>setLanguages(readVideo(videoId())||{})
-$('add').onclick=()=>{pause();$('err').textContent='';$('url').value=current?'https://youtu.be/'+current:'';setLanguages(readVideo(current)||{});dialog.showModal()}
+$('url').oninput=()=>{ $('podHint').hidden=!podcastLink();setLanguages(readVideo(videoId())||{}) }
+$('add').onclick=()=>{pause();$('err').textContent='';$('url').value=current?readVideo(current)?.link||'https://youtu.be/'+current:'';$('url').oninput();dialog.showModal()}
 $('closeBtn').onclick=()=>dialog.close()
 function subtitles(text){
  const seconds=s=>s.replace(',','.').split(':').reduce((a,n)=>a*60+Number(n),0)
@@ -231,16 +233,17 @@ function showLibrary(){
  entries.replaceChildren()
  const videos=Object.keys(localStorage).filter(k=>k.startsWith(prefix))
  .map(k=>readVideo(k.slice(prefix.length))).sort((a,b)=>b.updated-a.updated)
- if(!videos.length)entries.textContent='Import a YouTube link to save your first video.'
+ if(!videos.length)entries.textContent='Import a YouTube or Apple Podcasts link to save your first lesson.'
  for(const item of videos){
  const row=document.createElement('button')
  const img=new Image()
- img.src='https://i.ytimg.com/vi/'+item.id+'/mqdefault.jpg';img.alt=''
+ if(item.link)img.className='podCover'
+ img.src=item.link?item.artwork||'':'https://i.ytimg.com/vi/'+item.id+'/mqdefault.jpg';img.alt=''
  row.append(img)
  const label=span('',item.title||item.id,row)
  span('status',(item.time?'Resume at '+fmt(item.time):'Saved')+' · '+new Date(item.updated).toLocaleDateString(),label)
  row.onclick=()=>{
- $('shelf').close();setLanguages(item);$('url').value='https://youtu.be/'+item.id
+ $('shelf').close();setLanguages(item);$('url').value=item.link||'https://youtu.be/'+item.id;$('podHint').hidden=!item.link
  $('file').value='';dialog.showModal();$('load').click()
  }
  entries.append(row)
@@ -312,11 +315,23 @@ async function importVideo(later,position){
  $('save').disabled=$('load').disabled=true;$('err').textContent=''
  try{
  const id=videoId()
- if(!id)throw Error('Enter a YouTube video link.')
+ const podcast=podcastLink()
+ if(!id)throw Error(podcast?'Share an individual episode, not the show page.':'Enter a YouTube or Apple Podcasts episode link.')
  const item={id,time:0,...readVideo(id),source:language('sourceLang'),target:language('targetLang'),updated:Date.now()}
+ if(podcast){
+ if(!item.audio||item.resolvedAt<=Date.now()-3600000||!item.resolvedAt){
+ const info=await lookupPodcast(podcast.link,later||!!item.audio)
+ if(!dialog.open||podcastLink()?.link!==podcast.link)return
+ if(info?.audio)Object.assign(item,info,{resolvedAt:Date.now()})
+ else if(!item.audio)item.title='Apple Podcasts · Episode '+id.slice(8)+' (pending)'
+ }
+ item.link=podcast.link
+ if(item.generated&&readVideo(id)?.source!==item.source)delete item.lines
+ }
  if(position!==undefined)item.time=position
  const file=$('file').files[0]
  if(file){
+ delete item.generated
  item.lines=subtitles(await file.text())
  if(!item.lines.length)throw Error('No readable subtitles. Check the SRT or VTT file.')
  }
@@ -331,6 +346,7 @@ async function importVideo(later,position){
  }).catch(()=>{})
  return
  }
+ if(podcast)return openPodcast(item)
  $('load').textContent='Loading video…'
  let progress='Requesting captions…',statusLabel
  function report(message){
@@ -344,6 +360,7 @@ async function importVideo(later,position){
  setTimeout(()=>reject(Error('YouTube did not respond.')),15000)
  })
  pause();current='';player?.destroy()
+ if(!$('embed')){const embed=document.createElement('div');embed.id='embed';$('stage').append(embed)}
  player=new YT.Player('embed',{videoId:id,playerVars:{playsinline:1,start:Math.floor(item.time)},events:{
  onReady:async({target})=>{
  if(target!==player)return
@@ -394,12 +411,13 @@ async function importVideo(later,position){
  onError:()=>{captionController?.abort();$('err').textContent='YouTube cannot play this embed. Try another video.';dialog.showModal()}
  }})
  }catch(e){if($('load').textContent==='Loading video…')captionController?.abort();$('err').textContent=e.message}
- finally{$('save').disabled=$('load').disabled=false;$('load').textContent='Load video'}
+ finally{$('save').disabled=$('load').disabled=false;$('load').textContent='Open lesson'}
 }
 paint();fetch('/lesson',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(async response=>{
  if(['3141','3142','3145'].includes(location.port)&&!response.headers?.has('X-MimiLab-Captions'))lessonURL='http://127.0.0.1:3147/lesson'
  const data=await response.json()
  const sample=Number(new URLSearchParams(location.search).get('sample'))
+ if(current)return
  render(data,data.some(l=>l.t===sample)?sample:0)
  const video=new URLSearchParams(location.search).get('v')
  if(video){$('add').click();$('url').value=video;$('url').oninput();$('load').click()}
@@ -524,7 +542,7 @@ $('cardOrigin').onclick=()=>{
  if(!card.video){location.href=location.pathname+'?sample='+card.time;return}
  const item=readVideo(card.video)
  setLanguages(item||{})
- $('url').value='https://youtu.be/'+card.video
+ $('url').value=item?.link||'https://youtu.be/'+card.video;$('podHint').hidden=!item?.link
  $('file').value=''
  dialog.showModal()
  importVideo(false,card.time)

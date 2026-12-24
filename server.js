@@ -58,11 +58,15 @@ const tokenizerReady=new Promise((resolve,reject)=>{
  })
 })
 tokenizerReady.catch(err=>console.error('Tokenizer initialization failed',err))
+app.post('/podcast',async(req,res)=>{
+ try{res.json(await require('./podcast').resolveEpisode(req.body.link))}
+ catch(e){res.status(e.status||503).json({error:e.status?e.message:'Podcast lookup unavailable. Please retry.'})}
+})
 app.post('/lesson',async({body:{id,lines,lang='auto'}},res)=>{
  try{
  const tokenizer=await tokenizerReady
  if(lang!=='auto'&&!validLanguage(lang))return res.status(400).json({error:'Invalid language code.'})
- if(id && !/^[\w-]{11}$/.test(id)) throw Error()
+ if(id && !/^[\w-]{11}$/.test(id)&&!(/^podcast-\d+$/.test(id)&&Array.isArray(lines))) throw Error()
  if(!id)res.set('X-MimiLab-Captions','2')
  if(!id) lines=require('./lesson.json').map(([text,zh,note],i)=>({text,zh,note,t:i*5}))
  else if(!lines){

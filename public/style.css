@@ -115,3 +115,7 @@ dialog{max-height:90dvh;overflow:auto}
  #add,#library{padding-inline:4px}
 }
 @media(max-width:355px){nav b svg{display:none}#add,#library{font-size:12px}}
+
+.podcast{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(135deg,#13352f,#315d55);color:white;text-align:center;padding:4%;grid-template-rows:minmax(0,1fr)}
+.podcast img{height:100%;max-width:100%;object-fit:contain;border-radius:12px;box-shadow:0 8px 25px #0004}
+#entries img.podCover{object-fit:contain}
